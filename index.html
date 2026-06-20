@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<!--
+  index.html
+  -----------
+  Week 4: Frontend
+
+  Covers roadmap tasks:
+    4a. Build a simple HTML map page (using Leaflet.js)
+    4b. Color roads by congestion level - fetched live from your Flask API
+
+  How to use:
+    1. Make sure app.py (Week 3) is running in another terminal first
+       (python app.py) - this page needs it to get traffic data.
+    2. Just double-click this file to open it in your browser,
+       OR right-click it in VS Code -> "Open with Live Server" if you
+       have that extension installed.
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Maharashtra Traffic Predictor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+<!-- Leaflet's map library: CSS for styling, JS for the actual map logic -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --border: #2a313c;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --high: #e5484d;
+    --medium: #f0883e;
+    --low: #3fb950;
+    --accent: #58a6ff;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  header {
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  header h1 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+  }
+
+  header p {
+    margin: 2px 0 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  #status {
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  #refresh-btn {
+    background: var(--accent);
+    color: #0d1117;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  #refresh-btn:hover { opacity: 0.85; }
+  #refresh-btn:disabled { opacity: 0.5; cursor: default; }
+
+  #map {
+    height: calc(100vh - 64px);
+    width: 100%;
+  }
+
+  .legend {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 13px;
+    line-height: 1.9;
+    color: var(--text);
+  }
+  .legend .dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 8px;
+  }
+
+  .leaflet-popup-content-wrapper {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .leaflet-popup-tip { background: var(--panel); }
+  .popup-title { font-weight: 600; margin-bottom: 4px; }
+  .popup-row { font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Maharashtra Traffic Predictor</h1>
+    <p>Live congestion predictions from your trained model</p>
+  </div>
+  <div style="display:flex; align-items:center; gap:14px;">
+    <span id="status">Loading...</span>
+    <button id="refresh-btn" onclick="loadTraffic()">Refresh</button>
+  </div>
+</header>
+
+<div id="map"></div>
+
+<script>
+  // Change this if your Flask server runs on a different address
+  // (e.g. once deployed to Render in step 4d, you'll update this URL).
+  const API_URL = "http://127.0.0.1:5000/locations";
+
+  // Centered roughly between Mumbai and Pune, zoomed out enough to see both
+  const map = L.map("map").setView([18.85, 73.3], 8);
+
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: "&copy; OpenStreetMap contributors",
+  }).addTo(map);
+
+  const COLORS = { High: "#e5484d", Medium: "#f0883e", Low: "#3fb950" };
+
+  // Legend box, shown permanently in the corner of the map
+  const legend = L.control({ position: "bottomright" });
+  legend.onAdd = function () {
+    const div = L.DomUtil.create("div", "legend");
+    div.innerHTML = `
+      <div><span class="dot" style="background:${COLORS.High}"></span>High congestion</div>
+      <div><span class="dot" style="background:${COLORS.Medium}"></span>Medium congestion</div>
+      <div><span class="dot" style="background:${COLORS.Low}"></span>Low congestion</div>
+    `;
+    return div;
+  };
+  legend.addTo(map);
+
+  let markers = [];
+
+  async function loadTraffic() {
+    const statusEl = document.getElementById("status");
+    const btn = document.getElementById("refresh-btn");
+    statusEl.textContent = "Loading...";
+    btn.disabled = true;
+
+    try {
+      const response = await fetch(API_URL);
+      if (!response.ok) throw new Error("Server responded with an error");
+      const roads = await response.json();
+
+      // Clear old markers before drawing new ones
+      markers.forEach((m) => map.removeLayer(m));
+      markers = [];
+
+      roads.forEach((road) => {
+        const marker = L.circleMarker([road.lat, road.lon], {
+          radius: 14,
+          fillColor: COLORS[road.congestion] || "#999",
+          fillOpacity: 0.85,
+          color: "#0d1117",
+          weight: 2,
+        }).addTo(map);
+
+        marker.bindPopup(`
+          <div class="popup-title">${road.location.replace("_", " - ")}</div>
+          <div class="popup-row">Congestion: <strong>${road.congestion}</strong></div>
+          <div class="popup-row">Current speed: ${road.current_speed} km/h</div>
+          <div class="popup-row">Free-flow speed: ${road.free_flow_speed} km/h</div>
+        `);
+
+        markers.push(marker);
+      });
+
+      const now = new Date().toLocaleTimeString();
+      statusEl.textContent = `Updated at ${now}`;
+    } catch (err) {
+      statusEl.textContent = "Could not reach the API - is app.py running?";
+      console.error(err);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // Load traffic data as soon as the page opens
+  loadTraffic();
+</script>
+
+</body>
+</html>

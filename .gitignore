@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.pyc
+
+# Generated practice data (large, regenerable by running generate_sample_data.py)
+sample_traffic_data.csv
+flask.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Note: traffic_model.joblib and location_encoder.joblib are intentionally
+# NOT ignored - Render needs them to run your API after deployment.

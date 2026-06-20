@@ -1,0 +1,5 @@
+timestamp,location,current_speed,free_flow_speed,confidence,congestion
+2026-05-10 13:05:52,Mumbai_Andheri,22,22,1,Low
+2026-05-10 13:05:54,Mumbai_Dadar,35,41,1,Low
+2026-05-10 13:05:55,Pune_Shivajinagar,40,40,1,Low
+2026-05-10 13:05:56,Pune_Hinjewadi,30,30,1,Low
